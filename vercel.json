@@ -1,0 +1,1 @@
+{"buildCommand": "echo 'Static site - no build needed'", "outputDirectory": ".", "installCommand": "", "devCommand": "echo 'Static site - open index.html'"}

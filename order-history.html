@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Account & Order History - B2B Wholesale Catalog</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="styles.css" rel="stylesheet">
+    <script src="js/shared-components.js"></script>
+</head>
+<body>
+
+<!-- Global Loading Overlay -->
+<div class="global-loader-overlay" id="globalLoader">
+    <div class="global-loader-content">
+        <div class="global-loader-logo">
+            <i class="fas fa-building"></i>
+        </div>
+        <h2 class="global-loader-title">Loading...</h2>
+        <p class="global-loader-text">Please wait while we load your order history</p>
+        <div class="global-loader-spinner"></div>
+        <div class="global-loader-progress">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div class="progress-text" id="progressText">Initializing...</div>
+        </div>
+    </div>
+</div>
+
+<!-- Mobile Header - Using shared component -->
+<div class="mobile-header mobile-only" id="mobileHeader" style="display: none;">
+    <div class="mobile-header-content">
+        <div class="mobile-logo">
+            <i class="fas fa-building"></i>
+            <span>Wholesale</span>
+        </div>
+        <button class="account-btn" id="accountBtn" onclick="toggleAccountDrawer()">
+            <i class="fas fa-user"></i>
+        </button>
+    </div>
+</div>
+
+<!-- Account Drawer - Using shared component -->
+<!-- Account Drawer Backdrop -->
+<div class="account-drawer-backdrop" id="accountDrawerBackdrop" onclick="toggleAccountDrawer()"></div>
+
+<!-- Account Drawer -->
+<div class="account-drawer" id="accountDrawer">
+    <div class="account-drawer-content">
+        <div class="account-drawer-header">
+            <h3>Account</h3>
+            <button class="close-drawer-btn" onclick="toggleAccountDrawer()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="account-drawer-body" id="accountDrawerBody">
+            <!-- Account info will be loaded here -->
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <div class="page-header">
+        <h1><i class="fas fa-history"></i> Order History</h1>
+    </div>
+
+
+    <div id="status"></div>
+
+    <div id="orderHistoryContent">
+        <!-- Order history will be populated by JavaScript -->
+    </div>
+</div>
+
+    <!-- Mobile Bottom Navigation - Using shared component -->
+    <div class="mobile-bottom-nav mobile-only">
+        <div class="nav-item" data-page="home" onclick="goToHome()">
+            <i class="fas fa-home"></i>
+            <span>Home</span>
+        </div>
+        <div class="nav-item central-buy-nav" onclick="purchaseItems()">
+            <div class="central-buy-content">
+                <div class="buy-nav-icon">
+                    <i class="fas fa-shopping-cart"></i>
+                    <span class="cart-badge" id="navCartBadge">0</span>
+                </div>
+                <div class="buy-nav-text">
+                    <span class="buy-nav-label">Review</span>
+                    <span class="buy-nav-total" id="navCartTotal">$0.00</span>
+                </div>
+            </div>
+        </div>
+        <div class="nav-item active" data-page="orders" onclick="goToOrders()">
+            <i class="fas fa-clipboard-list"></i>
+            <span>Orders</span>
+        </div>
+    </div>
+
+    <script>
+        $(document).ready(function() {
+            // Initialize Global Loader System
+            initGlobalLoader();
+            
+            loadOrderHistory();
+
+            // Show mobile header on all devices for navigation
+            $('#mobileHeader').show();
+        });
+
+        // Page-specific purchase items function for order history page
+        window.purchaseItems = function() {
+            // Redirect to home page to select items
+            window.location.href = 'index.html';
+        };
+        
+        // Global Loader System Functions
+        function initGlobalLoader() {
+            updateProgress(35, 'Loading order history...');
+            
+            // Monitor for content loading completion
+            let contentCheckInterval = setInterval(() => {
+                if (checkOrderHistoryContentLoaded()) {
+                    updateProgress(90, 'Finalizing...');
+                    setTimeout(() => {
+                        hideGlobalLoader();
+                        clearInterval(contentCheckInterval);
+                    }, 500);
+                }
+            }, 200);
+            
+            // Fallback: hide loader after 8 seconds max
+            setTimeout(() => {
+                hideGlobalLoader();
+                clearInterval(contentCheckInterval);
+            }, 8000);
+        }
+        
+        function checkOrderHistoryContentLoaded() {
+            return $('#orderHistoryContent').length > 0 && 
+                   ($('.orders-list').length > 0 || $('.empty-history').length > 0);
+        }
+        
+        function updateProgress(percentage, message) {
+            if (typeof $('#progressFill') !== 'undefined' && $('#progressFill').length > 0) {
+                $('#progressFill').css('width', percentage + '%');
+                $('#progressText').text(message);
+                
+                if (percentage < 65) {
+                    $('.global-loader-title').text('Loading Orders...');
+                } else {
+                    $('.global-loader-title').text('Almost Ready...');
+                }
+            }
+        }
+        
+        function hideGlobalLoader() {
+            if (typeof updateProgress === 'function') {
+                updateProgress(100, 'Complete!');
+            }
+            $('body').addClass('content-loaded');
+            
+            setTimeout(() => {
+                $('#globalLoader').remove();
+            }, 300);
+        }
+
+
+
+        function loadOrderHistory() {
+            const companyId = localStorage.getItem('savedCompanyId');
+
+            if (!companyId) {
+                $('#orderHistoryContent').html(`
+                    <div class="empty-history">
+                        <div class="empty-icon">
+                            <i class="fas fa-exclamation-triangle"></i>
+                        </div>
+                        <h2>No Company ID Found</h2>
+                        <p>Please log in with your Company ID first.</p>
+                        <button class="btn" onclick="goBackToProducts()">Go to Login</button>
+                    </div>
+                `);
+                return;
+            }
+
+            // Show loading state
+            $('#orderHistoryContent').html(`
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>Loading order history...</p>
+                </div>
+            `);
+
+            // Call the Get_D_OrderList webhook to get draft orders
+            $.ajax({
+                url: 'https://n8n.srv1088673.hstgr.cloud/webhook/Get_D_OrderList',
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({
+                    company_id: companyId
+                }),
+                timeout: 30000,
+                success: function(response) {
+                    console.log('Order history response:', response);
+                    console.log('Response type:', typeof response);
+                    console.log('Is array:', Array.isArray(response));
+                    if (response && typeof response === 'object') {
+                        console.log('Response keys:', Object.keys(response));
+                    }
+                    displayOrderHistory(response, companyId);
+                },
+                error: function(xhr, status, error) {
+                    console.error('Failed to load order history:', status, error);
+
+                    let errorMessage = 'Failed to load order history.';
+                    if (xhr.status === 0) {
+                        errorMessage += ' Network error. Please check your internet connection.';
+                    } else if (xhr.responseText) {
+                        try {
+                            const errorData = JSON.parse(xhr.responseText);
+                            errorMessage += ' ' + (errorData.message || errorData.error || xhr.responseText);
+                        } catch (e) {
+                            errorMessage += ' Server error occurred.';
+                        }
+                    }
+
+                    $('#orderHistoryContent').html(`
+                        <div class="empty-history">
+                            <div class="empty-icon">
+                                <i class="fas fa-exclamation-triangle"></i>
+                            </div>
+                            <h2>Unable to Load Orders</h2>
+                            <p>${errorMessage}</p>
+                            <button class="btn" onclick="loadOrderHistory()">Try Again</button>
+                        </div>
+                    `);
+                }
+            });
+        }
+
+        function displayOrderHistory(response, companyId) {
+            console.log('Processing order history response:', response);
+
+            // Handle different response formats
+            let allOrders = [];
+            if (response.draft_orders && Array.isArray(response.draft_orders)) {
+                allOrders = response.draft_orders;
+            } else if (response.orders && Array.isArray(response.orders)) {
+                allOrders = response.orders;
+            } else if (response.past_orders && Array.isArray(response.past_orders)) {
+                allOrders = response.past_orders;
+            } else if (response.order_history && Array.isArray(response.order_history)) {
+                allOrders = response.order_history;
+            } else if (Array.isArray(response)) {
+                // If response is an array, assume it's orders
+                allOrders = response;
+            }
+
+            console.log('Found', allOrders.length, 'orders in response');
+
+            // Filter out invalid orders and ensure they have required fields
+            let validOrders = allOrders.filter(order => {
+                return order && (order.id || order.name || order.order_id || order.orderId);
+            });
+
+            console.log('Valid orders after filtering:', validOrders.length);
+
+            // Store all orders in localStorage for the confirmation page
+            localStorage.setItem('orderHistory', JSON.stringify(validOrders));
+
+            if (validOrders.length === 0) {
+                $('#orderHistoryContent').html(`
+                    <div class="empty-history">
+                        <div class="empty-icon">
+                            <i class="fas fa-shopping-cart"></i>
+                        </div>
+                        <h2>No Orders Yet</h2>
+                        <p>You haven't placed any orders yet. Start shopping to see your order history here.</p>
+                        <button class="btn" onclick="goBackToProducts()">Start Shopping</button>
+                    </div>
+                `);
+                return;
+            }
+
+            // Sort orders by date (newest first)
+            validOrders.sort((a, b) => {
+                const dateA = new Date(a.created_at || a.updated_at || a.date || a.submittedAt || a.timestamp || 0);
+                const dateB = new Date(b.created_at || b.updated_at || b.date || b.submittedAt || b.timestamp || 0);
+                return dateB - dateA;
+            });
+
+            // Take only the latest 10 orders
+            const orders = validOrders.slice(0, 10);
+            console.log('Displaying latest', orders.length, 'orders');
+
+            let html = '<div class="orders-list">';
+
+            orders.forEach(order => {
+                const orderId = order.id || order.name || order.order_id || order.orderId;
+                const orderDate = new Date(order.created_at || order.updated_at || order.date || order.submittedAt || order.timestamp || Date.now());
+                const status = order.status || order.fulfillment_status || 'draft';
+                const statusClass = `status-${status.toLowerCase().replace(/\s+/g, '-')}`;
+                const totalPrice = parseFloat(order.total_price || order.subtotal_price || order.total || order.totalPrice || 0);
+                const lineItems = order.line_items || order.items || order.lineItems || [];
+
+                // Calculate total items
+                const totalItems = lineItems.reduce((sum, item) => sum + (parseInt(item.quantity) || 0), 0);
+
+                console.log('Processing order:', { orderId, status, totalPrice, totalItems, lineItemsCount: lineItems.length });
+
+                html += `
+                    <div class="order-card" onclick="viewOrderDetails('${orderId}')">
+                        <div class="order-header">
+                            <div class="order-info">
+                                <h3>Order ${orderId}</h3>
+                                <p class="order-date">${orderDate.toLocaleDateString()} at ${orderDate.toLocaleTimeString()}</p>
+                            </div>
+                            <div class="order-status">
+                                <span class="status-badge ${statusClass}">${status.charAt(0).toUpperCase() + status.slice(1)}</span>
+                            </div>
+                        </div>
+
+                        <div class="order-summary">
+                            <div class="summary-item">
+                                <span class="summary-label">Company:</span>
+                                <span class="summary-value">${companyId}</span>
+                            </div>
+                            <div class="summary-item">
+                                <span class="summary-label">Items:</span>
+                                <span class="summary-value">${totalItems}</span>
+                            </div>
+                            <div class="summary-item">
+                                <span class="summary-label">Total:</span>
+                                <span class="summary-value">$${totalPrice.toFixed(2)}</span>
+                            </div>
+                        </div>
+
+                        <div class="order-items-preview">
+                            ${lineItems.slice(0, 3).map(item => `
+                                <span class="item-preview">${item.title || item.name || item.variant_title || 'Item'} (${item.quantity})</span>
+                            `).join('')}
+                            ${lineItems.length > 3 ? `<span class="item-preview">+${lineItems.length - 3} more</span>` : ''}
+                        </div>
+                    </div>
+                `;
+            });
+
+            html += '</div>';
+            $('#orderHistoryContent').html(html);
+
+            console.log('Order history display completed');
+        }
+
+        function viewOrderDetails(orderId) {
+            // Store the current order data for the confirmation page
+            const companyId = localStorage.getItem('savedCompanyId');
+            const orderHistory = JSON.parse(localStorage.getItem('orderHistory') || '[]');
+            const order = orderHistory.find(o => String(o.id) === String(orderId));
+
+            if (order) {
+                // Store temporarily for confirmation page
+                localStorage.setItem('currentOrderView', JSON.stringify(order));
+                window.location.href = `order-confirmation.html?orderId=${orderId}`;
+            } else {
+                // If not found in localStorage, redirect anyway (confirmation page will handle)
+                window.location.href = `order-confirmation.html?orderId=${orderId}`;
+            }
+        }
+
+        function goBackToProducts() {
+            window.location.href = 'index.html';
+        }
+
+        function goToHome() {
+            window.location.href = 'index.html';
+        }
+
+        function goToCart() {
+            window.location.href = 'cart.html';
+        }
+
+        function goToOrders() {
+            window.location.href = 'order-history.html';
+        }
+
+        function goToAccount() {
+            window.location.href = 'account.html';
+        }
+
+
+
+    </script>
+</body>
+</html>

@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Account - B2B Wholesale Catalog</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="styles.css" rel="stylesheet">
+</head>
+<body>
+
+<!-- Global Loading Overlay -->
+<div class="global-loader-overlay" id="globalLoader">
+    <div class="global-loader-content">
+        <div class="global-loader-logo">
+            <i class="fas fa-building"></i>
+        </div>
+        <h2 class="global-loader-title">Loading...</h2>
+        <p class="global-loader-text">Please wait while we load your account information</p>
+        <div class="global-loader-spinner"></div>
+        <div class="global-loader-progress">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div class="progress-text" id="progressText">Initializing...</div>
+        </div>
+    </div>
+</div>
+
+    <div class="container">
+        <div class="account-header">
+            <h1><i class="fas fa-user"></i> Account Information</h1>
+            <button class="btn" onclick="goBack()">
+                <i class="fas fa-arrow-left"></i>
+                Back to Products
+            </button>
+        </div>
+
+        <div id="accountContent">
+            <!-- Account information will be loaded here -->
+        </div>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <div class="mobile-bottom-nav mobile-only">
+        <div class="nav-item" data-page="home" onclick="goToHome()">
+            <i class="fas fa-home"></i>
+            <span>Home</span>
+        </div>
+        <div class="nav-item" data-page="cart" onclick="purchaseItems()">
+            <i class="fas fa-credit-card"></i>
+            <span>Review</span>
+        </div>
+        <div class="nav-item" data-page="orders" onclick="goToOrders()">
+            <i class="fas fa-clipboard-list"></i>
+            <span>Orders</span>
+        </div>
+        <div class="nav-item active" data-page="account">
+            <i class="fas fa-user"></i>
+            <span>Account</span>
+        </div>
+    </div>
+
+    <script>
+        $(document).ready(function() {
+            // Initialize Global Loader System
+            initGlobalLoader();
+            
+            loadAccountInfo();
+        });
+        
+        // Global Loader System Functions
+        function initGlobalLoader() {
+            updateProgress(30, 'Loading account information...');
+            
+            // Monitor for content loading completion
+            let contentCheckInterval = setInterval(() => {
+                if (checkAccountContentLoaded()) {
+                    updateProgress(90, 'Finalizing...');
+                    setTimeout(() => {
+                        hideGlobalLoader();
+                        clearInterval(contentCheckInterval);
+                    }, 500);
+                }
+            }, 200);
+            
+            // Fallback: hide loader after 8 seconds max
+            setTimeout(() => {
+                hideGlobalLoader();
+                clearInterval(contentCheckInterval);
+            }, 8000);
+        }
+        
+        function checkAccountContentLoaded() {
+            return $('#accountContent').length > 0 && 
+                   ($('.account-card').length > 0 || $('.account-error').length > 0);
+        }
+        
+        function updateProgress(percentage, message) {
+            if (typeof $('#progressFill') !== 'undefined' && $('#progressFill').length > 0) {
+                $('#progressFill').css('width', percentage + '%');
+                $('#progressText').text(message);
+                
+                if (percentage < 60) {
+                    $('.global-loader-title').text('Loading Account...');
+                } else {
+                    $('.global-loader-title').text('Almost Ready...');
+                }
+            }
+        }
+        
+        function hideGlobalLoader() {
+            if (typeof updateProgress === 'function') {
+                updateProgress(100, 'Complete!');
+            }
+            $('body').addClass('content-loaded');
+            
+            setTimeout(() => {
+                $('#globalLoader').remove();
+            }, 300);
+        }
+
+        function loadAccountInfo() {
+            const companyId = localStorage.getItem('savedCompanyId');
+
+            if (!companyId) {
+                $('#accountContent').html(`
+                    <div class="account-card">
+                        <div class="account-error">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            <h2>No Company ID Found</h2>
+                            <p>Please log in with your Company ID first.</p>
+                            <button class="btn btn-primary" onclick="goToHome()">Go to Login</button>
+                        </div>
+                    </div>
+                `);
+                return;
+            }
+
+            // Show loading state
+            $('#accountContent').html(`
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>Loading company information...</p>
+                </div>
+            `);
+
+            // Call the Get_Comapny_Info webhook to get company info
+            $.ajax({
+                url: 'https://n8n.srv1088673.hstgr.cloud/webhook/Get_Comapny_Info',
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({
+                    company_id: companyId
+                }),
+                timeout: 30000,
+                success: function(response) {
+                    console.log('Company data received:', response);
+                    console.log('Response type:', typeof response);
+                    console.log('Is array:', Array.isArray(response));
+                    if (response && typeof response === 'object') {
+                        console.log('Response keys:', Object.keys(response));
+                    }
+                    displayCompanyInfo(response, companyId);
+                },
+                error: function(xhr, status, error) {
+                    console.error('Failed to load company info:', status, error);
+
+                    let errorMessage = 'Failed to load company information.';
+                    if (xhr.status === 0) {
+                        errorMessage += ' Network error. Please check your internet connection.';
+                    } else if (xhr.responseText) {
+                        try {
+                            const errorData = JSON.parse(xhr.responseText);
+                            errorMessage += ' ' + (errorData.message || errorData.error || xhr.responseText);
+                        } catch (e) {
+                            errorMessage += ' Server error occurred.';
+                        }
+                    }
+
+                    $('#accountContent').html(`
+                        <div class="account-card">
+                            <div class="account-error">
+                                <i class="fas fa-exclamation-triangle"></i>
+                                <h2>Unable to Load Account Info</h2>
+                                <p>${errorMessage}</p>
+                                <button class="btn btn-primary" onclick="loadAccountInfo()">Try Again</button>
+                            </div>
+                        </div>
+                    `);
+                }
+            });
+        }
+
+        function displayCompanyInfo(companyData, companyId) {
+            // Handle different response formats
+            let company = null;
+            if (companyData.company) {
+                company = companyData.company;
+            } else if (companyData.company_info) {
+                company = companyData.company_info;
+            } else if (Array.isArray(companyData) && companyData.length > 0) {
+                company = companyData[0];
+            } else if (typeof companyData === 'object' && !Array.isArray(companyData)) {
+                // Assume the whole response is company data
+                company = companyData;
+            }
+
+            const html = `
+                <div class="account-card">
+                    <div class="company-info">
+                        <div class="info-section">
+                            <h3><i class="fas fa-building"></i> Company Details</h3>
+                            <div class="info-grid">
+                                <div class="info-row">
+                                    <span class="info-label">Company ID:</span>
+                                    <span class="info-value">${companyId}</span>
+                                </div>
+                                ${company.name ? `
+                                <div class="info-row">
+                                    <span class="info-label">Company Name:</span>
+                                    <span class="info-value">${company.name}</span>
+                                </div>
+                                ` : ''}
+                                ${company.email ? `
+                                <div class="info-row">
+                                    <span class="info-label">Email:</span>
+                                    <span class="info-value">${company.email}</span>
+                                </div>
+                                ` : ''}
+                                ${company.phone ? `
+                                <div class="info-row">
+                                    <span class="info-label">Phone:</span>
+                                    <span class="info-value">${company.phone}</span>
+                                </div>
+                                ` : ''}
+                                ${company.address ? `
+                                <div class="info-row">
+                                    <span class="info-label">Address:</span>
+                                    <span class="info-value">${company.address}</span>
+                                </div>
+                                ` : ''}
+                                ${company.city ? `
+                                <div class="info-row">
+                                    <span class="info-label">City:</span>
+                                    <span class="info-value">${company.city}</span>
+                                </div>
+                                ` : ''}
+                                ${company.state || company.province ? `
+                                <div class="info-row">
+                                    <span class="info-label">State/Province:</span>
+                                    <span class="info-value">${company.state || company.province || 'N/A'}</span>
+                                </div>
+                                ` : ''}
+                                ${company.country ? `
+                                <div class="info-row">
+                                    <span class="info-label">Country:</span>
+                                    <span class="info-value">${company.country}</span>
+                                </div>
+                                ` : ''}
+                                ${company.postal_code || company.zip ? `
+                                <div class="info-row">
+                                    <span class="info-label">Postal Code:</span>
+                                    <span class="info-value">${company.postal_code || company.zip || 'N/A'}</span>
+                                </div>
+                                ` : ''}
+                            </div>
+                        </div>
+
+                        ${company.contact_person ? `
+                        <div class="info-section">
+                            <h3><i class="fas fa-user-tie"></i> Contact Person</h3>
+                            <div class="info-grid">
+                                <div class="info-row">
+                                    <span class="info-label">Name:</span>
+                                    <span class="info-value">${company.contact_person}</span>
+                                </div>
+                                ${company.contact_email ? `
+                                <div class="info-row">
+                                    <span class="info-label">Email:</span>
+                                    <span class="info-value">${company.contact_email}</span>
+                                </div>
+                                ` : ''}
+                                ${company.contact_phone ? `
+                                <div class="info-row">
+                                    <span class="info-label">Phone:</span>
+                                    <span class="info-value">${company.contact_phone}</span>
+                                </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                        ` : ''}
+
+                        ${company.business_type || company.industry ? `
+                        <div class="info-section">
+                            <h3><i class="fas fa-industry"></i> Business Information</h3>
+                            <div class="info-grid">
+                                ${company.business_type ? `
+                                <div class="info-row">
+                                    <span class="info-label">Business Type:</span>
+                                    <span class="info-value">${company.business_type}</span>
+                                </div>
+                                ` : ''}
+                                ${company.industry ? `
+                                <div class="info-row">
+                                    <span class="info-label">Industry:</span>
+                                    <span class="info-value">${company.industry}</span>
+                                </div>
+                                ` : ''}
+                                ${company.registration_number ? `
+                                <div class="info-row">
+                                    <span class="info-label">Registration Number:</span>
+                                    <span class="info-value">${company.registration_number}</span>
+                                </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+
+            $('#accountContent').html(html);
+        }
+
+        function goBack() {
+            window.location.href = 'index.html';
+        }
+
+        function goToHome() {
+            window.location.href = 'index.html';
+        }
+
+        function goToCart() {
+            window.location.href = 'cart.html';
+        }
+
+        function goToOrders() {
+            window.location.href = 'order-history.html';
+        }
+    </script>
+</body>
+</html>

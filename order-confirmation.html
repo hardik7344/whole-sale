@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order Confirmation - B2B Wholesale Catalog</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="styles.css" rel="stylesheet">
+</head>
+<body>
+
+<!-- Global Loading Overlay -->
+<div class="global-loader-overlay" id="globalLoader">
+    <div class="global-loader-content">
+        <div class="global-loader-logo">
+            <i class="fas fa-building"></i>
+        </div>
+        <h2 class="global-loader-title">Loading...</h2>
+        <p class="global-loader-text">Please wait while we confirm your order</p>
+        <div class="global-loader-spinner"></div>
+        <div class="global-loader-progress">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div class="progress-text" id="progressText">Initializing...</div>
+        </div>
+    </div>
+</div>
+
+    <div class="container">
+        <div class="order-confirmation" id="orderConfirmation">
+            <div class="confirmation-header">
+                <div class="success-icon">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <h1>Order Submitted Successfully!</h1>
+                <p class="confirmation-subtitle">Your wholesale order has been received and is being processed.</p>
+            </div>
+
+            <div class="order-details" id="orderDetails">
+                <!-- Order details will be populated by JavaScript -->
+            </div>
+
+            <div class="confirmation-actions">
+                <button class="btn" onclick="goBackToProducts()">
+                    <i class="fas fa-arrow-left"></i>
+                    Continue Shopping
+                </button>
+                <button class="btn btn-secondary" onclick="viewOrderHistory()">
+                    <i class="fas fa-history"></i>
+                    View Order History
+                </button>
+            </div>
+        </div>
+
+        <div class="next-steps">
+            <h2>What happens next?</h2>
+            <div class="steps-grid">
+                <div class="step-card">
+                    <div class="step-icon">
+                        <i class="fas fa-clock"></i>
+                    </div>
+                    <h3>Order Processing</h3>
+                    <p>Your order will be reviewed and processed within 24 hours.</p>
+                </div>
+                <div class="step-card">
+                    <div class="step-icon">
+                        <i class="fas fa-envelope"></i>
+                    </div>
+                    <h3>Confirmation Email</h3>
+                    <p>You'll receive an email confirmation with order details and tracking information.</p>
+                </div>
+                <div class="step-card">
+                    <div class="step-icon">
+                        <i class="fas fa-truck"></i>
+                    </div>
+                    <h3>Shipping</h3>
+                    <p>Once approved, your order will be prepared for shipping.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        $(document).ready(function() {
+            // Initialize Global Loader System
+            initGlobalLoader();
+            
+            loadOrderConfirmation();
+        });
+        
+        // Global Loader System Functions
+        function initGlobalLoader() {
+            updateProgress(40, 'Confirming order...');
+            
+            // Monitor for content loading completion
+            let contentCheckInterval = setInterval(() => {
+                if (checkConfirmationContentLoaded()) {
+                    updateProgress(90, 'Finalizing...');
+                    setTimeout(() => {
+                        hideGlobalLoader();
+                        clearInterval(contentCheckInterval);
+                    }, 500);
+                }
+            }, 200);
+            
+            // Fallback: hide loader after 6 seconds max
+            setTimeout(() => {
+                hideGlobalLoader();
+                clearInterval(contentCheckInterval);
+            }, 6000);
+        }
+        
+        function checkConfirmationContentLoaded() {
+            return $('#orderDetails').length > 0 && 
+                   ($('.confirmation-card').length > 0);
+        }
+        
+        function updateProgress(percentage, message) {
+            if (typeof $('#progressFill') !== 'undefined' && $('#progressFill').length > 0) {
+                $('#progressFill').css('width', percentage + '%');
+                $('#progressText').text(message);
+                
+                if (percentage < 70) {
+                    $('.global-loader-title').text('Processing Order...');
+                } else {
+                    $('.global-loader-title').text('Almost Ready...');
+                }
+            }
+        }
+        
+        function hideGlobalLoader() {
+            if (typeof updateProgress === 'function') {
+                updateProgress(100, 'Complete!');
+            }
+            $('body').addClass('content-loaded');
+            
+            setTimeout(() => {
+                $('#globalLoader').remove();
+            }, 300);
+        }
+
+        function loadOrderConfirmation() {
+            // Get order data from URL parameters or localStorage
+            const urlParams = new URLSearchParams(window.location.search);
+            const orderId = urlParams.get('orderId');
+
+            let orderData = null;
+
+            // First check for the most recent order from localStorage (set by cart page)
+            const lastOrder = localStorage.getItem('lastOrder');
+            console.log('Raw lastOrder from localStorage:', lastOrder);
+            if (lastOrder) {
+                try {
+                    orderData = JSON.parse(lastOrder);
+                    console.log('Loaded order from lastOrder:', orderData);
+                    console.log('Order items:', orderData.items);
+                } catch (e) {
+                    console.error('Error parsing lastOrder:', e);
+                }
+            }
+
+            if (orderId && !orderData) {
+                // If not found in lastOrder, check for current order view (from order history)
+                const currentOrderView = localStorage.getItem('currentOrderView');
+                if (currentOrderView) {
+                    try {
+                        orderData = JSON.parse(currentOrderView);
+                        localStorage.removeItem('currentOrderView'); // Clean up
+                    } catch (e) {
+                        console.error('Error parsing current order view:', e);
+                    }
+                }
+
+                // If still not found, find order in history by ID
+                if (!orderData) {
+                    const orderHistory = JSON.parse(localStorage.getItem('orderHistory') || '[]');
+                    orderData = orderHistory.find(order => {
+                        const orderIdField = order.orderId || order.name || order.id || order.order_id;
+                        return orderIdField === orderId;
+                    });
+                }
+            }
+
+            if (!orderData) {
+                // Get the most recent order from history as fallback
+                const orderHistory = JSON.parse(localStorage.getItem('orderHistory') || '[]');
+                if (orderHistory.length > 0) {
+                    orderData = orderHistory[orderHistory.length - 1];
+                }
+            }
+
+            if (orderData) {
+                displayOrderConfirmation(orderData);
+            } else {
+                // Fallback: show generic success message
+                $('#orderDetails').html(`
+                    <div class="confirmation-card">
+                        <p>Your order has been successfully submitted!</p>
+                        <p>You should receive a confirmation email shortly.</p>
+                    </div>
+                `);
+            }
+        }
+
+        function displayOrderConfirmation(order) {
+            console.log('displayOrderConfirmation called with:', order);
+
+            // Handle different order structures (API vs localStorage)
+            let orderId, totalPrice, lineItems;
+
+            if (order.draftOrder) {
+                // New API structure (from n8n)
+                const draftOrder = order.draftOrder;
+                orderId = draftOrder.name;
+                totalPrice = draftOrder.total_price;
+                lineItems = draftOrder.line_items;
+                console.log('Using draftOrder structure:', lineItems);
+            } else if (order.line_items) {
+                // Direct API order structure
+                orderId = order.name || order.id || order.order_id;
+                totalPrice = order.total_price || order.total;
+                lineItems = order.line_items;
+                console.log('Using line_items structure:', lineItems);
+            } else if (order.items && order.items.length > 0) {
+                // Cart-based localStorage structure (from cart page orders)
+                orderId = order.orderId;
+                totalPrice = order.totalValue;
+                lineItems = order.items.map(item => ({
+                    title: item.name,
+                    quantity: item.quantity,
+                    price: item.price
+                }));
+                console.log('Using cart items structure:', lineItems);
+            } else {
+                // Fallback for incomplete data
+                orderId = order.orderId || 'Processing...';
+                totalPrice = order.totalValue || 0;
+                lineItems = [];
+                console.log('Using fallback - no items found');
+            }
+
+            console.log('Generating HTML with:', { orderId, totalPrice, lineItemsCount: lineItems.length });
+            console.log('Line items:', lineItems);
+
+            const html = `
+                <div class="confirmation-card">
+                    <div class="order-info">
+                        <div class="info-row">
+                            <span class="info-label">Order ID:</span>
+                            <span class="info-value">${orderId}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Total:</span>
+                            <span class="info-value">$${parseFloat(totalPrice).toFixed(2)}</span>
+                        </div>
+                    </div>
+
+                    <div class="order-items">
+                        <h3>Items Ordered (${lineItems.length} items)</h3>
+                        <div class="items-list">
+                            ${lineItems.map((item, index) => `
+                                <div class="order-item">
+                                    <div class="item-info">
+                                        <h4>${item.title || item.name || 'Unknown Item'}</h4>
+                                        <p>Quantity: ${item.quantity || 0}</p>
+                                    </div>
+                                    <div class="item-details">
+                                        <p>$${parseFloat(item.price || 0).toFixed(2)} each</p>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            console.log('Generated HTML:', html);
+
+            $('#orderDetails').html(html);
+        }
+
+        function goBackToProducts() {
+            window.location.href = 'index.html';
+        }
+
+        function viewOrderHistory() {
+            window.location.href = 'order-history.html';
+        }
+
+    </script>
+</body>
+</html>

@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Checkout - B2B Wholesale Catalog</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="styles.css" rel="stylesheet">
+</head>
+<body>
+
+<!-- Global Loading Overlay -->
+<div class="global-loader-overlay" id="globalLoader">
+    <div class="global-loader-content">
+        <div class="global-loader-logo">
+            <i class="fas fa-building"></i>
+        </div>
+        <h2 class="global-loader-title">Loading...</h2>
+        <p class="global-loader-text">Please wait while we prepare your checkout</p>
+        <div class="global-loader-spinner"></div>
+        <div class="global-loader-progress">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div class="progress-text" id="progressText">Initializing...</div>
+        </div>
+    </div>
+</div>
+
+    <div class="container">
+        <div class="checkout-header">
+            <h1>Review Your Order</h1>
+            <button class="btn" onclick="goBack()">
+                <i class="fas fa-arrow-left"></i>
+                Back to Cart
+            </button>
+        </div>
+
+        <div id="checkoutContent"></div>
+
+        <div id="checkoutSummary" style="display: none;">
+            <div class="checkout-total">
+                <h2>Total: <span id="totalValue">$0.00</span></h2>
+                <div class="checkout-actions">
+                    <button class="btn btn-secondary" onclick="continueShopping()">
+                        <i class="fas fa-plus"></i>
+                        Add More Items
+                    </button>
+                    <button class="btn btn-primary" id="placeOrderBtn" onclick="placeOrder()">
+                        <i class="fas fa-credit-card"></i>
+                        Place Order
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <div class="mobile-bottom-nav mobile-only">
+        <div class="nav-item" onclick="continueShopping()">
+            <i class="fas fa-plus"></i>
+            <span>Add More</span>
+        </div>
+        <div class="nav-item central-buy-nav" onclick="placeOrder()">
+            <div class="central-buy-content">
+                <div class="buy-nav-icon">
+                    <i class="fas fa-credit-card"></i>
+                </div>
+                <div class="buy-nav-text">
+                    <span class="buy-nav-label">Place Order</span>
+                    <span class="buy-nav-total" id="mobileTotal">$0.00</span>
+                </div>
+            </div>
+        </div>
+        <div class="nav-item" onclick="goToOrders()">
+            <i class="fas fa-clipboard-list"></i>
+            <span>Orders</span>
+        </div>
+    </div>
+
+    <script>
+        $(document).ready(function() {
+            // Initialize Global Loader System
+            initGlobalLoader();
+
+            loadCheckout();
+        });
+
+        // Global Loader System Functions
+        function initGlobalLoader() {
+            updateProgress(25, 'Loading checkout data...');
+
+            // Monitor for content loading completion
+            let contentCheckInterval = setInterval(() => {
+                if (checkCheckoutContentLoaded()) {
+                    updateProgress(90, 'Finalizing...');
+                    setTimeout(() => {
+                        hideGlobalLoader();
+                        clearInterval(contentCheckInterval);
+                    }, 500);
+                }
+            }, 200);
+
+            // Fallback: hide loader after 8 seconds max
+            setTimeout(() => {
+                hideGlobalLoader();
+                clearInterval(contentCheckInterval);
+            }, 8000);
+        }
+
+        function checkCheckoutContentLoaded() {
+            return $('#checkoutContent').length > 0 &&
+                   ($('.checkout-item').length > 0 || $('.empty-checkout').length > 0 || $('#checkoutSummary').is(':visible'));
+        }
+
+        function updateProgress(percentage, message) {
+            if (typeof $('#progressFill') !== 'undefined' && $('#progressFill').length > 0) {
+                $('#progressFill').css('width', percentage + '%');
+                $('#progressText').text(message);
+
+                if (percentage < 50) {
+                    $('.global-loader-title').text('Loading Checkout...');
+                } else {
+                    $('.global-loader-title').text('Almost Ready...');
+                }
+            }
+        }
+
+        function hideGlobalLoader() {
+            if (typeof updateProgress === 'function') {
+                updateProgress(100, 'Complete!');
+            }
+            $('body').addClass('content-loaded');
+
+            setTimeout(() => {
+                $('#globalLoader').remove();
+            }, 300);
+        }
+
+        function loadCheckout() {
+            const cartData = localStorage.getItem('cart');
+            if (!cartData) {
+                $('#checkoutContent').html('<div class="empty-checkout"><p>Your cart is empty.</p><a href="index.html">Go back to products</a></div>');
+                return;
+            }
+
+            const cart = JSON.parse(cartData);
+            displayCheckout(cart);
+        }
+
+        function displayCheckout(cart) {
+            let html = '<div class="checkout-items">';
+
+            cart.items.forEach((item, index) => {
+                html += `
+                    <div class="checkout-item" data-index="${index}">
+                        <div class="item-details">
+                            <h3>${item.name}</h3>
+                            <p>SKU: ${item.sku}</p>
+                            <p>Price: $${item.price.toFixed(2)}</p>
+                        </div>
+                        <div class="item-quantity-controls">
+                            <button class="quantity-btn" onclick="changeQuantity(${index}, -1)">-</button>
+                            <span class="quantity-display" id="quantity-${index}">${item.quantity}</span>
+                            <button class="quantity-btn" onclick="changeQuantity(${index}, 1)">+</button>
+                        </div>
+                        <div class="item-total">
+                            <p id="item-total-${index}">$${(item.price * item.quantity).toFixed(2)}</p>
+                        </div>
+                        <div class="item-remove">
+                            <button class="remove-btn" onclick="removeItem(${index})">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            html += '</div>';
+
+            $('#checkoutContent').html(html);
+            updateTotals(cart);
+            $('#checkoutSummary').show();
+        }
+
+        function changeQuantity(index, change) {
+            const cartData = localStorage.getItem('cart');
+            if (!cartData) return;
+
+            const cart = JSON.parse(cartData);
+            const item = cart.items[index];
+
+            if (!item) return;
+
+            // Update quantity (minimum 0)
+            item.quantity = Math.max(0, item.quantity + change);
+            item.total = item.price * item.quantity;
+
+            // Update display
+            $(`#quantity-${index}`).text(item.quantity);
+            $(`#item-total-${index}`).text(`$${item.total.toFixed(2)}`);
+
+            // If quantity is 0, remove the item
+            if (item.quantity === 0) {
+                removeItem(index);
+                return;
+            }
+
+            // Update cart totals
+            updateCartTotals(cart);
+
+            // Save updated cart
+            localStorage.setItem('cart', JSON.stringify(cart));
+        }
+
+        function removeItem(index) {
+            const cartData = localStorage.getItem('cart');
+            if (!cartData) return;
+
+            const cart = JSON.parse(cartData);
+
+            // Remove item from array
+            cart.items.splice(index, 1);
+
+            // Update cart totals
+            updateCartTotals(cart);
+
+            // Save updated cart
+            localStorage.setItem('cart', JSON.stringify(cart));
+
+            // If no items left, go back to cart or show empty message
+            if (cart.items.length === 0) {
+                $('#checkoutContent').html('<div class="empty-checkout"><p>Your cart is empty.</p><a href="index.html">Go back to products</a></div>');
+                $('#checkoutSummary').hide();
+                return;
+            }
+
+            // Re-render checkout items
+            displayCheckout(cart);
+        }
+
+        function updateCartTotals(cart) {
+            cart.totalItems = cart.items.reduce((sum, item) => sum + item.quantity, 0);
+            cart.totalValue = cart.items.reduce((sum, item) => sum + item.total, 0);
+            updateTotals(cart);
+        }
+
+        function updateTotals(cart) {
+            $('#totalValue').text(`$${cart.totalValue.toFixed(2)}`);
+            $('#mobileTotal').text(`$${cart.totalValue.toFixed(2)}`);
+        }
+
+        function placeOrder() {
+            const cartData = localStorage.getItem('cart');
+            if (!cartData) return;
+
+            const cart = JSON.parse(cartData);
+            if (cart.items.length === 0) {
+                alert('Your cart is empty. Please add some items before placing an order.');
+                return;
+            }
+
+            // Show loading state
+            const placeOrderBtn = $('#placeOrderBtn');
+            const originalText = placeOrderBtn.html();
+            placeOrderBtn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Processing Order...');
+
+            // Prepare order data for submission
+            const orderData = {
+                companyId: cart.companyId,
+                orderId: 'ORD-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9).toUpperCase(),
+                totalItems: cart.totalItems,
+                totalValue: cart.totalValue,
+                items: cart.items,
+                timestamp: new Date().toISOString(),
+                status: 'pending'
+            };
+
+            // Submit order to n8n webhook
+            $.ajax({
+                url: 'https://n8n.srv1088673.hstgr.cloud/webhook/submit_order',
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(orderData),
+                timeout: 30000,
+                success: function(response) {
+                    console.log('Order submitted successfully:', response);
+
+                    // Use the n8n response data
+                    const draftOrder = response[0].draft_order;
+
+                    // Store order in localStorage for history
+                    const orderHistory = JSON.parse(localStorage.getItem('orderHistory') || '[]');
+                    orderHistory.push({
+                        orderId: draftOrder.name,
+                        draftOrder: draftOrder,
+                        status: 'submitted',
+                        submittedAt: new Date().toISOString()
+                    });
+                    localStorage.setItem('orderHistory', JSON.stringify(orderHistory));
+
+                    // Clear cart
+                    localStorage.removeItem('cart');
+
+                    // Redirect to order confirmation page
+                    window.location.href = `order-confirmation.html?orderId=${draftOrder.name}`;
+                },
+                error: function(xhr, status, error) {
+                    console.error('Order submission failed:', status, error);
+
+                    // Re-enable button
+                    placeOrderBtn.prop('disabled', false).html(originalText);
+
+                    let errorMessage = 'Failed to submit order. ';
+                    if (xhr.status === 0) {
+                        errorMessage += 'Network error. Please check your internet connection.';
+                    } else if (xhr.responseText) {
+                        try {
+                            const errorData = JSON.parse(xhr.responseText);
+                            errorMessage += errorData.message || errorData.error || xhr.responseText;
+                        } catch (e) {
+                            errorMessage += 'Server error occurred.';
+                        }
+                    } else {
+                        errorMessage += 'Please try again or contact support.';
+                    }
+
+                    alert('❌ Order Submission Failed\n\n' + errorMessage);
+                }
+            });
+        }
+
+        function goBack() {
+            window.location.href = 'cart.html';
+        }
+
+        function continueShopping() {
+            window.location.href = 'index.html';
+        }
+
+        function goToOrders() {
+            window.location.href = 'order-history.html';
+        }
+    </script>
+</body>
+</html>

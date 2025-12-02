@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cart - B2B Wholesale Catalog</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="styles.css" rel="stylesheet">
+    <script src="js/shared-components.js"></script>
+    <script src="js/products.js"></script>
+    <style>
+
+        /* Cart Items using Product Page UI */
+        .cart-items {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-4);
+        }
+
+        .cart-variant-card {
+            position: relative;
+            border: 1px solid var(--gray-200);
+            border-radius: var(--radius-lg);
+            background: var(--gray-50);
+            padding: var(--space-3);
+            transition: var(--transition-fast);
+            min-height: 100px;
+            padding-right: 80px; /* Make room for positioned elements */
+        }
+
+        .cart-variant-card:hover {
+            border-color: var(--primary-300);
+            background: var(--primary-50);
+        }
+
+        .cart-item-total {
+            position: absolute;
+            top: var(--space-3);
+            right: var(--space-3);
+            font-weight: 700;
+            color: var(--primary-700);
+            font-size: 1rem;
+            background: white;
+            padding: var(--space-1) var(--space-2);
+            border-radius: var(--radius-md);
+            border: 1px solid var(--primary-200);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            z-index: 2;
+        }
+
+        .cart-remove-btn {
+            position: absolute;
+            bottom: var(--space-3);
+            right: var(--space-3);
+            width: 32px;
+            height: 32px;
+            border: none;
+            background: var(--red-50);
+            color: var(--red-600);
+            cursor: pointer;
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.875rem;
+            transition: var(--transition-fast);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            z-index: 2;
+        }
+
+        .cart-remove-btn:hover {
+            background: var(--red-100);
+            color: var(--red-700);
+        }
+
+        /* Mobile Responsive */
+        @media (max-width: 768px) {
+            /* Mobile cart items */
+            .cart-variant-card {
+                padding: var(--space-2);
+                min-height: 90px;
+                padding-right: 70px;
+            }
+
+            .cart-item-total {
+                font-size: 0.875rem;
+                padding: 2px var(--space-1);
+                top: var(--space-2);
+                right: var(--space-2);
+            }
+
+            .cart-remove-btn {
+                width: 28px;
+                height: 28px;
+                font-size: 0.75rem;
+                bottom: var(--space-2);
+                right: var(--space-2);
+            }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Global Loading Overlay -->
+<div class="global-loader-overlay" id="globalLoader">
+    <div class="global-loader-content">
+        <div class="global-loader-logo">
+            <i class="fas fa-building"></i>
+        </div>
+        <h2 class="global-loader-title">Loading...</h2>
+        <p class="global-loader-text">Please wait while we load your cart</p>
+        <div class="global-loader-spinner"></div>
+        <div class="global-loader-progress">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div class="progress-text" id="progressText">Initializing...</div>
+        </div>
+    </div>
+</div>
+
+    <div class="container">
+        <div class="cart-header">
+            <h1>Your Cart</h1>
+            <button class="btn" onclick="goBack()">
+                <i class="fas fa-arrow-left"></i>
+                Back to Products
+            </button>
+        </div>
+
+        <div id="cartContent"></div>
+
+        <div id="cartSummary" style="display: none;">
+            <div class="cart-total">
+                <h2>Total: <span id="totalValue">$0.00</span></h2>
+                <button type="button" class="btn btn-primary" id="buyBtn" onclick="finalizePurchase()">
+                    <i class="fas fa-credit-card"></i>
+                    Purchase
+                </button>
+            </div>
+        </div>
+    </div>
+
+<!-- Mobile Header - Using shared component -->
+<div class="mobile-header mobile-only" id="mobileHeader" style="display: none;">
+    <div class="mobile-header-content">
+        <div class="mobile-logo">
+            <i class="fas fa-building"></i>
+            <span>Wholesale</span>
+        </div>
+        <button class="account-btn" id="accountBtn" onclick="toggleAccountDrawer()">
+            <i class="fas fa-user"></i>
+        </button>
+    </div>
+</div>
+
+<!-- Account Drawer - Using shared component -->
+<!-- Account Drawer Backdrop -->
+<div class="account-drawer-backdrop" id="accountDrawerBackdrop" onclick="toggleAccountDrawer()"></div>
+
+<!-- Account Drawer -->
+<div class="account-drawer" id="accountDrawer">
+    <div class="account-drawer-content">
+        <div class="account-drawer-header">
+            <h3>Account</h3>
+            <button class="close-drawer-btn" onclick="toggleAccountDrawer()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="account-drawer-body" id="accountDrawerBody">
+            <!-- Account info will be loaded here -->
+        </div>
+    </div>
+</div>
+
+
+    <script>
+        $(document).ready(function() {
+            // Initialize Global Loader System
+            initGlobalLoader();
+
+            // Initialize shared components (mobile header, etc.)
+            initializeSharedComponents();
+
+            loadCart();
+        });
+        
+        // Global Loader System Functions
+        function initGlobalLoader() {
+            updateProgress(25, 'Loading cart data...');
+            
+            // Monitor for content loading completion
+            let contentCheckInterval = setInterval(() => {
+                if (checkCartContentLoaded()) {
+                    updateProgress(90, 'Finalizing...');
+                    setTimeout(() => {
+                        hideGlobalLoader();
+                        clearInterval(contentCheckInterval);
+                    }, 500);
+                }
+            }, 200);
+            
+            // Fallback: hide loader after 8 seconds max
+            setTimeout(() => {
+                hideGlobalLoader();
+                clearInterval(contentCheckInterval);
+            }, 8000);
+        }
+        
+        function checkCartContentLoaded() {
+            return $('#cartContent').length > 0 && 
+                   ($('.cart-item').length > 0 || $('.empty-cart').length > 0 || $('#cartSummary').is(':visible'));
+        }
+        
+        function updateProgress(percentage, message) {
+            if (typeof $('#progressFill') !== 'undefined' && $('#progressFill').length > 0) {
+                $('#progressFill').css('width', percentage + '%');
+                $('#progressText').text(message);
+                
+                if (percentage < 50) {
+                    $('.global-loader-title').text('Loading Cart...');
+                } else {
+                    $('.global-loader-title').text('Almost Ready...');
+                }
+            }
+        }
+        
+        function hideGlobalLoader() {
+            if (typeof updateProgress === 'function') {
+                updateProgress(100, 'Complete!');
+            }
+            $('body').addClass('content-loaded');
+            
+            setTimeout(() => {
+                $('#globalLoader').remove();
+            }, 300);
+        }
+
+        function loadCart() {
+            console.log('loadCart called');
+            const cartData = localStorage.getItem('cart');
+            console.log('cartData from localStorage:', cartData);
+            if (!cartData) {
+                console.log('No cart data found, showing empty cart');
+                $('#cartContent').html('<div class="empty-cart"><p>Your cart is empty.</p><a href="index.html">Go back to products</a></div>');
+                return;
+            }
+
+            const cart = JSON.parse(cartData);
+            console.log('Parsed cart:', cart);
+            console.log('Cart items:', cart.items);
+            displayCart(cart);
+        }
+
+        function displayCart(cart) {
+            let html = '<div class="cart-items">';
+
+            cart.items.forEach((item, index) => {
+                // Create a variant-like object for the cart item
+                const cartVariant = {
+                    id: item.variantId,
+                    title: item.name,
+                    sku: item.sku,
+                    price: item.price,
+                    inventory_quantity: 999, // High number so it doesn't show out of stock
+                    available: 999
+                };
+
+                // Generate custom cart variant card without quantity controls
+                let variantHtml = `
+                    <div class="variant-mini-card cart-variant-card" data-variant-id="${cartVariant.id}" data-quantity="999" data-sku="${cartVariant.sku}">
+                        <div class="variant-mini-content">
+                            <div class="variant-mini-name">${cartVariant.title}</div>
+                            <div class="variant-mini-price">${cartVariant.price.toFixed(2)}</div>
+                            <div class="variant-mini-quantity">Qty: ${item.quantity}</div>
+                        </div>
+                        <div class="cart-item-total">$${item.total.toFixed(2)}</div>
+                        <button class="cart-remove-btn" onclick="removeCartItem(${index})" title="Remove from cart">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                `;
+
+                html += `<div class="cart-item-wrapper">${variantHtml}</div>`;
+            });
+
+            html += '</div>';
+
+            $('#cartContent').html(html);
+            $('#totalValue').text(`$${cart.totalValue.toFixed(2)}`);
+            $('#cartSummary').show();
+        }
+
+        window.finalizePurchase = function() {
+            console.log('finalizePurchase called - placing draft order');
+            const cartData = localStorage.getItem('cart');
+            if (!cartData) {
+                alert('Your cart is empty. Please add some items before purchasing.');
+                return;
+            }
+
+            const cart = JSON.parse(cartData);
+            console.log('Placing order with cart:', cart);
+
+            // Show loading state
+            $('#buyBtn').prop('disabled', true).text('Placing Order...');
+
+            // Prepare Shopify draft order format
+            const draftOrderData = {
+                draft_order: {
+                    line_items: cart.items.map(item => ({
+                        variant_id: parseInt(item.variantId),
+                        quantity: item.quantity
+                    })),
+                    applied_discount: {
+                        description: "Wholesale Discount",
+                        value_type: "percentage",
+                        value: "5.0",
+                        title: "WS5"
+                    },
+                    customer: {
+                        id: parseInt(cart.companyId) || cart.companyId
+                    },
+                    use_customer_default_address: true
+                }
+            };
+
+            // Send order to webhook
+            $.ajax({
+                url: 'https://n8n.srv1088673.hstgr.cloud/webhook/Post_draft_order',
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(draftOrderData),
+                success: function(response) {
+                    console.log('Order placed successfully:', response);
+
+                    // Save order details to localStorage for confirmation page
+                    const orderData = {
+                        orderId: response.order_id || 'Processing...',
+                        companyId: cart.companyId,
+                        items: cart.items,
+                        totalItems: cart.totalItems,
+                        totalValue: cart.totalValue,
+                        timestamp: new Date().toISOString(),
+                        status: 'confirmed'
+                    };
+                    console.log('Saving order data to localStorage:', orderData);
+                    console.log('Cart items being saved:', cart.items);
+                    localStorage.setItem('lastOrder', JSON.stringify(orderData));
+
+                    // Clear cart after successful order
+                    localStorage.removeItem('cart');
+
+                    // Redirect directly to order confirmation page
+                    window.location.href = 'order-confirmation.html';
+                },
+                error: function(xhr, status, error) {
+                    console.error('Order placement failed:', status, error);
+
+                    let errorMessage = 'Failed to place order. ';
+                    if (xhr.responseText) {
+                        try {
+                            const errorData = JSON.parse(xhr.responseText);
+                            errorMessage += errorData.message || errorData.error || xhr.responseText;
+                        } catch (e) {
+                            errorMessage += xhr.responseText;
+                        }
+                    } else {
+                        errorMessage += 'Please try again or contact support.';
+                    }
+
+                    alert(errorMessage);
+                    $('#buyBtn').prop('disabled', false).text('Purchase');
+                }
+            });
+        }
+
+        function goBack() {
+            window.location.href = 'index.html';
+        }
+
+        function goToHome() {
+            window.location.href = 'index.html';
+        }
+
+        function goToOrders() {
+            window.location.href = 'order-history.html';
+        }
+
+
+        function removeCartItem(index) {
+            console.log('removeCartItem called:', index);
+            const cartData = localStorage.getItem('cart');
+            if (!cartData) return;
+
+            const cart = JSON.parse(cartData);
+
+            // Remove item from array
+            cart.items.splice(index, 1);
+
+            // Recalculate totals
+            updateCartTotals(cart);
+
+            // Save updated cart
+            if (cart.items.length > 0) {
+                localStorage.setItem('cart', JSON.stringify(cart));
+                // Re-display cart
+                displayCart(cart);
+            } else {
+                // Cart is empty
+                localStorage.removeItem('cart');
+                $('#cartContent').html('<div class="empty-cart"><p>Your cart is empty.</p><a href="index.html">Go back to products</a></div>');
+                $('#cartSummary').hide();
+            }
+        }
+
+        function updateCartTotals(cart) {
+            cart.totalItems = cart.items.reduce((sum, item) => sum + item.quantity, 0);
+            cart.totalValue = cart.items.reduce((sum, item) => sum + item.total, 0);
+        }
+
+        function goToAccount() {
+            window.location.href = 'account.html';
+        }
+    </script>
+</body>
+</html>

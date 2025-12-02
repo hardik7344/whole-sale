@@ -1,0 +1,23 @@
+<!-- Mobile Bottom Navigation - Reusable Component -->
+<div class="mobile-bottom-nav mobile-only">
+    <div class="nav-item" data-page="home" onclick="goToHome()">
+        <i class="fas fa-home"></i>
+        <span>Home</span>
+    </div>
+    <div class="nav-item central-buy-nav" onclick="purchaseItems()">
+        <div class="central-buy-content">
+            <div class="buy-nav-icon">
+                <i class="fas fa-shopping-cart"></i>
+                <span class="cart-badge" id="navCartBadge">0</span>
+            </div>
+            <div class="buy-nav-text">
+                <span class="buy-nav-label">Review</span>
+                <span class="buy-nav-total" id="navCartTotal">$0.00</span>
+            </div>
+        </div>
+    </div>
+    <div class="nav-item" data-page="account" onclick="toggleAccountDrawer()">
+        <i class="fas fa-user"></i>
+        <span>Account</span>
+    </div>
+</div>

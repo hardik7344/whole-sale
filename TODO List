@@ -1,0 +1,21 @@
+Fix mobile UI issue:
+
+   Order button is not visible on mobile view.
+
+   Check and correct responsive CSS or layout.
+
+Reset product data on page load:
+
+   Ensure all product selections/values reset properly when the page loads.
+
+Fix collapse issue on page load:
+
+ Sometimes the collapsible item list does not open/close correctly.
+
+Debug the onload script / toggle logic.
+
+ Search functionality improvements:
+
+Fix search for product and item list.
+
+Correct spelling and improve search accuracy.

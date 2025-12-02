@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>B2B Wholesale Catalog - Professional Platform</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="styles.css" rel="stylesheet">
+    <script src="js/shared-components.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/products.js"></script>
+    <script src="js/cart.js"></script>
+</head>
+<body>
+
+<!-- Global Loading Overlay -->
+<div class="global-loader-overlay" id="globalLoader">
+    <div class="global-loader-content">
+        <div class="global-loader-logo">
+            <i class="fas fa-building"></i>
+        </div>
+        <h2 class="global-loader-title">Loading...</h2>
+        <p class="global-loader-text">Please wait while we prepare your wholesale catalog</p>
+        <div class="global-loader-spinner"></div>
+        <div class="global-loader-progress">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div class="progress-text" id="progressText">Initializing...</div>
+        </div>
+    </div>
+</div>
+
+<!-- Mobile hint for first-time users -->
+<div class="mobile-hint" id="mobileHint" style="display: none;">
+    <i class="fas fa-lightbulb"></i>
+    Tap products to add to cart, then place your order!
+</div>
+
+<!-- Mobile Header - Using shared component -->
+<div class="mobile-header mobile-only" id="mobileHeader" style="display: none;">
+    <div class="mobile-header-content">
+        <div class="mobile-logo">
+            <i class="fas fa-building"></i>
+            <span>Wholesale</span>
+        </div>
+        <button class="account-btn" id="accountBtn" onclick="toggleAccountDrawer()">
+            <i class="fas fa-user"></i>
+        </button>
+    </div>
+</div>
+
+<!-- Account Drawer - Using shared component -->
+<!-- Account Drawer Backdrop -->
+<div class="account-drawer-backdrop" id="accountDrawerBackdrop" onclick="toggleAccountDrawer()"></div>
+
+<!-- Account Drawer -->
+<div class="account-drawer" id="accountDrawer">
+    <div class="account-drawer-content">
+        <div class="account-drawer-header">
+            <h3>Account</h3>
+            <button class="close-drawer-btn" onclick="toggleAccountDrawer()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="account-drawer-body" id="accountDrawerBody">
+            <!-- Account info will be loaded here -->
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+    <!-- Welcome Message for Mobile -->
+    <div class="mobile-welcome" id="mobileWelcome" style="display: none;">
+        <div class="welcome-card">
+            <h2>🛍️ Welcome to Wholesale Store</h2>
+            <p>Easy ordering for your business needs</p>
+            <div class="welcome-steps">
+                <div class="step">
+                    <span class="step-number">1</span>
+                    <span>Enter your Company ID</span>
+                </div>
+                <div class="step">
+                    <span class="step-number">2</span>
+                    <span>Select products & quantities</span>
+                </div>
+                <div class="step">
+                    <span class="step-number">3</span>
+                    <span>Add to order & checkout</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Beautiful Landing Page -->
+    <div class="landing-page" id="landingPage">
+        <div class="landing-container">
+            <div class="landing-header">
+                <div class="company-logo">
+                    <i class="fas fa-building"></i>
+                </div>
+                <h1 class="landing-title">Welcome to Wholesale Catalog</h1>
+                <p class="landing-subtitle">Your professional B2B ordering platform</p>
+            </div>
+
+            <div class="landing-card">
+                <div class="card-header">
+                    <h2>Enter Your Company ID</h2>
+                    <p>Access your personalized catalog and ordering history</p>
+                </div>
+
+                <div class="company-input-section">
+                    <div class="input-group">
+                        <label for="companyId">Company ID</label>
+                        <div class="input-wrapper">
+                            <i class="fas fa-id-card input-icon"></i>
+                            <input type="text" id="companyId" placeholder="Enter your Company ID" autocomplete="off">
+                        </div>
+                        <small class="input-help">Get this from your account manager or check your email</small>
+                    </div>
+
+                    <button id="loadProducts" class="btn btn-primary">
+                        <i class="fas fa-arrow-right"></i>
+                        Access Catalog
+                    </button>
+                </div>
+
+                <div class="landing-features">
+                    <div class="feature">
+                        <i class="fas fa-box"></i>
+                        <span>Browse Products</span>
+                    </div>
+                    <div class="feature">
+                        <i class="fas fa-layer-group"></i>
+                        <span>Expandable Variants</span>
+                    </div>
+                    <div class="feature">
+                        <i class="fas fa-mobile-alt"></i>
+                        <span>Mobile Optimized</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="landing-help">
+                <p><i class="fas fa-question-circle"></i> Need help? Contact your account manager</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden Controls for logged in state -->
+    <div class="controls" id="controlsSection" style="display: none;">
+        <div class="controls-grid">
+            <div class="user-info" id="userInfo" style="display: none;">
+                <div class="user-welcome">
+                    <h3>Welcome back, <span id="userName">User</span>!</h3>
+                    <p>Company ID: <span id="userCompanyId"></span></p>
+                </div>
+                <div class="user-actions">
+                    <button id="accountBtnDesktop" class="btn btn-outline" onclick="toggleAccountDrawer()">
+                        <i class="fas fa-user"></i>
+                        Account
+                    </button>
+                    <button id="changeCompany" class="btn btn-secondary">
+                        <i class="fas fa-user-cog"></i>
+                        Switch Company
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+        <!-- Simple Search Bar -->
+        <div class="simple-search-bar" id="searchBar" style="display: none;">
+            <div class="search-input-wrapper">
+                <input type="text" id="productSearch" placeholder="Search products..." class="search-input">
+                <i class="fas fa-search search-icon"></i>
+            </div>
+        </div>
+
+        <div id="status"></div>
+
+        <!-- Stats section removed as requested -->
+
+        <div id="results"></div>
+
+        <div id="loadMoreContainer" style="text-align: center; margin: 2rem 0; display: none;">
+            <button id="loadMoreBtn" class="btn">Load More Products</button>
+        </div>
+    </div>
+
+    <!-- Floating Purchase Button for Desktop -->
+    <div class="floating-purchase-btn desktop-only" id="floatingPurchaseBtn" style="display: none;">
+        <button class="floating-buy-button" onclick="purchaseItems()">
+            <div class="floating-buy-content">
+                <div class="floating-buy-icon">
+                    <i class="fas fa-shopping-cart"></i>
+                    <span class="cart-badge" id="floatingCartBadge">0</span>
+                </div>
+                <div class="floating-buy-text">
+                    <span class="floating-buy-label">Review Order</span>
+                    <span class="floating-buy-total" id="floatingCartTotal">$0.00</span>
+                </div>
+            </div>
+        </button>
+    </div>
+
+
+
+</div>
+</body>
+</html>
